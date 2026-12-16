@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>디버깅 연습</title>
+  <style>
+    body {
+      display: flex;
+      min-height: 100vh;
+      margin: 0;
+      align-items: center;
+      justify-content: center;
+      background-color: #333;
+    }
+
+    canvas {
+      border: 1px solid #fff;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game" width="800" height="600"></canvas>
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+
+    let gameState = "playing";
+    let startTime = Date.now();
+    let score = 0;
+
+    const player = {
+      x: 400,
+      y: 570,
+      width: 120,
+      height: 125,
+      speed: 3,
+    };
+
+    const showHitbox = false;
+
+    const keys = {
+      ArrowLeft: false,
+      ArrowRight: false,
+      " ": false,
+    };
+
+    const layout = {
+      canvas: { width: 800, height: 600 },
+      sky: { x: 0, y: 0, width: 800, height: 600 },
+      ground: { x: 0, y: 450, width: 800, height: 150 },
+      title: { text: "무한열차", x: 30, y: 55, font: "bold 34px sans-serif" },
+      description: { text: "목적지 없이 계속 달려 보자!", x: 32, y: 84, font: "18px sans-serif" },
+      lives: { text: "목숨  ♥  ♥  ♥", x: 610, y: 45, font: "bold 22px sans-serif" },
+      controls: { text: "장애물은 화면 곳곳에 있어요", x: 505, y: 75, font: "16px sans-serif" },
+      background: {
+        horizonY: 380,
+        ridgePoints: [0, 330, 95, 270, 180, 345, 290, 240, 405, 350, 520, 260, 650, 335, 735, 255, 800, 315],
+        embers: Array.from({ length: 45 }, () => ({
+          x: Math.random() * 800,
+          y: 90 + Math.random() * 430,
+          radius: 1 + Math.random() * 2.5,
+          alpha: 0.25 + Math.random() * 0.65,
+        })),
+      },
+      track: {
+        horizonY: 438,
+        topLeftX: 380,
+        topRightX: 420,
+        bottomLeftX: 250,
+        bottomRightX: 550,
+        sleeperYs: [455, 473, 495, 522, 555, 594],
+        sleeperTopWidth: 3,
+        sleeperBottomWidth: 9,
+        railWidth: 5,
+      },
+      obstacle: { count: 3, minSize: 16, maxSize: 24, margin: 35, minY: -220, maxY: -20 },
+      trainScale: 0.62,
+      train: {
+        boiler: { x: 350, y: 360, width: 100, height: 155 },
+        boilerFront: { x: 400, y: 360, radiusX: 50, radiusY: 24 },
+        cab: { x: 315, y: 475, width: 170, height: 82 },
+        cabRoof: { x: 305, y: 465, width: 190, height: 24 },
+        windows: [
+          { x: 339, y: 491, width: 48, height: 36 },
+          { x: 413, y: 491, width: 48, height: 36 },
+        ],
+        chimney: { x: 400, y: 340, radius: 18 },
+        wheels: [
+          { x: 320, y: 422, radius: 25 },
+          { x: 480, y: 422, radius: 25 },
+          { x: 320, y: 478, radius: 25 },
+          { x: 480, y: 478, radius: 25 },
+        ],
+        wheelCenters: [
+          { x: 320, y: 422, radius: 10 },
+          { x: 480, y: 422, radius: 10 },
+          { x: 320, y: 478, radius: 10 },
+          { x: 480, y: 478, radius: 10 },
+        ],
+        bufferBeam: { x: 300, y: 552, width: 200, height: 18 },
+        coupler: { x: 385, y: 570, width: 30, height: 18 },
+      },
+    };
+
+    const randomBetween = (min, max) => min + Math.random() * (max - min);
+    const enemyCount = 3;
+    const enemyMinSize = 16;
+    const enemyMaxSize = 24;
+
+    const enemies = Array.from({ length: enemyCount }, (_, index) => ({
+      x: [130, 400, 670][index] || randomBetween(layout.obstacle.margin, layout.canvas.width - layout.obstacle.margin),
+      y: -80 - index * 120,
+      speed: 0.8 + index * 0.3,
+      size: randomBetween(enemyMinSize, enemyMaxSize),
+    }));
+
+    function checkCollision(rectA, rectB) {
+      return (
+        rectA.x < rectB.x + rectB.width
+        && rectA.x + rectA.width > rectB.x
+        && rectA.y < rectB.y + rectB.height
+        && rectA.y + rectA.height > rectB.y
+      );
+    }
+
+    function getPlayerHitbox() {
+      const width = 124;
+      const height = 154;
+
+      return {
+        x: player.x - width / 2,
+        y: 427,
+        width,
+        height,
+      };
+    }
+
+    function getEnemyHitbox(enemy) {
+      return {
+        x: enemy.x - enemy.size,
+        y: enemy.y - enemy.size,
+        width: enemy.size * 2,
+        height: enemy.size * 2,
+      };
+    }
+
+    function drawHitboxes() {
+      if (!showHitbox) {
+        return;
+      }
+
+      ctx.strokeStyle = "#ff0000";
+      ctx.lineWidth = 2;
+
+      const playerHitbox = getPlayerHitbox();
+      ctx.strokeRect(playerHitbox.x, playerHitbox.y, playerHitbox.width, playerHitbox.height);
+
+      for (const enemy of enemies) {
+        const enemyHitbox = getEnemyHitbox(enemy);
+        ctx.strokeRect(enemyHitbox.x, enemyHitbox.y, enemyHitbox.width, enemyHitbox.height);
+      }
+    }
+
+    function drawBackground() {
+      const skyGradient = ctx.createLinearGradient(0, 0, 0, layout.background.horizonY);
+      skyGradient.addColorStop(0, "#100d1c");
+      skyGradient.addColorStop(0.58, "#351326");
+      skyGradient.addColorStop(1, "#b63818");
+      ctx.fillStyle = skyGradient;
+      ctx.fillRect(layout.sky.x, layout.sky.y, layout.sky.width, layout.sky.height);
+
+      const glow = ctx.createRadialGradient(400, layout.background.horizonY, 10, 400, layout.background.horizonY, 330);
+      glow.addColorStop(0, "rgba(255, 102, 20, 0.55)");
+      glow.addColorStop(1, "rgba(255, 50, 10, 0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 120, layout.canvas.width, 420);
+
+      ctx.fillStyle = "#1b1018";
+      ctx.beginPath();
+      ctx.moveTo(0, layout.background.ridgePoints[1]);
+      for (let i = 2; i < layout.background.ridgePoints.length; i += 2) {
+        ctx.lineTo(layout.background.ridgePoints[i], layout.background.ridgePoints[i + 1]);
+      }
+      ctx.lineTo(layout.canvas.width, layout.canvas.height);
+      ctx.lineTo(0, layout.canvas.height);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#302027";
+      ctx.fillRect(layout.ground.x, layout.ground.y, layout.ground.width, layout.ground.height);
+      ctx.strokeStyle = "#ff5a18";
+      ctx.lineWidth = 4;
+
+      for (const [startX, startY, bendX, endX] of [[20, 570, 70, 125], [680, 590, 735, 780], [115, 465, 145, 190], [625, 470, 660, 710]]) {
+        ctx.beginPath();
+        ctx.moveTo(startX, startY);
+        ctx.lineTo(bendX, startY - 18);
+        ctx.lineTo(endX, startY + 8);
+        ctx.stroke();
+      }
+
+      for (const ember of layout.background.embers) {
+        ctx.fillStyle = `rgba(255, ${Math.round(90 + ember.alpha * 100)}, 35, ${ember.alpha})`;
+        ctx.beginPath();
+        ctx.arc(ember.x, ember.y, ember.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawInformation() {
+      ctx.fillStyle = "#fff1d2";
+      ctx.font = layout.title.font;
+      ctx.fillText(layout.title.text, layout.title.x, layout.title.y);
+      ctx.font = layout.description.font;
+      ctx.fillText(layout.description.text, layout.description.x, layout.description.y);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 22px sans-serif";
+      ctx.fillText(`점수: ${score}`, 32, 115);
+
+      ctx.fillStyle = "#fff1d2";
+      ctx.font = layout.lives.font;
+      ctx.fillText(layout.lives.text, layout.lives.x, layout.lives.y);
+      ctx.font = layout.controls.font;
+      ctx.fillText(layout.controls.text, layout.controls.x, layout.controls.y);
+    }
+
+    function drawTrack() {
+      const trackXAt = (topX, bottomX, y) => {
+        const progress = (y - layout.track.horizonY) / (layout.canvas.height - layout.track.horizonY);
+        return topX + (bottomX - topX) * progress;
+      };
+
+      ctx.fillStyle = "#686868";
+      ctx.beginPath();
+      ctx.moveTo(layout.track.topLeftX, layout.track.horizonY);
+      ctx.lineTo(layout.track.topRightX, layout.track.horizonY);
+      ctx.lineTo(layout.track.bottomRightX, layout.canvas.height);
+      ctx.lineTo(layout.track.bottomLeftX, layout.canvas.height);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#514a43";
+      for (const y of layout.track.sleeperYs) {
+        const progress = (y - layout.track.horizonY) / (layout.canvas.height - layout.track.horizonY);
+        const left = trackXAt(layout.track.topLeftX, layout.track.bottomLeftX, y);
+        const right = trackXAt(layout.track.topRightX, layout.track.bottomRightX, y);
+        const thickness = layout.track.sleeperTopWidth + (layout.track.sleeperBottomWidth - layout.track.sleeperTopWidth) * progress;
+        ctx.fillRect(left, y, right - left, thickness);
+      }
+
+      ctx.strokeStyle = "#c8c3b9";
+      ctx.lineWidth = layout.track.railWidth;
+      for (const [topX, bottomX] of [
+        [layout.track.topLeftX + 7, layout.track.bottomLeftX + 35],
+        [layout.track.topRightX - 7, layout.track.bottomRightX - 35],
+      ]) {
+        ctx.beginPath();
+        ctx.moveTo(topX, layout.track.horizonY);
+        ctx.lineTo(bottomX, layout.canvas.height);
+        ctx.stroke();
+      }
+    }
+
+    function drawEnemies() {
+      for (const enemy of enemies) {
+        ctx.fillStyle = "#9f2d20";
+        ctx.beginPath();
+        ctx.arc(enemy.x, enemy.y, enemy.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ff9b42";
+        ctx.beginPath();
+        ctx.arc(enemy.x - enemy.size * 0.25, enemy.y - enemy.size * 0.25, enemy.size * 0.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawTrain() {
+      ctx.save();
+      ctx.translate(playerr.x - 400, 0);
+      ctx.translate(400, 570);
+      ctx.scale(layout.trainScale, layout.trainScale);
+      ctx.translate(-400, -570);
+
+      ctx.fillStyle = "#163b70";
+      ctx.fillRect(layout.train.boiler.x, layout.train.boiler.y, layout.train.boiler.width, layout.train.boiler.height);
+      ctx.beginPath();
+      ctx.ellipse(layout.train.boilerFront.x, layout.train.boilerFront.y, layout.train.boilerFront.radiusX, layout.train.boilerFront.radiusY, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#222";
+      ctx.beginPath();
+      ctx.arc(layout.train.chimney.x, layout.train.chimney.y, layout.train.chimney.radius, 0, Math.PI * 2);
+      ctx.fill();
+      for (const wheel of layout.train.wheels) {
+        ctx.beginPath();
+        ctx.arc(wheel.x, wheel.y, wheel.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = "#aaa";
+      for (const center of layout.train.wheelCenters) {
+        ctx.beginPath();
+        ctx.arc(center.x, center.y, center.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = "#24569a";
+      ctx.fillRect(layout.train.cab.x, layout.train.cab.y, layout.train.cab.width, layout.train.cab.height);
+      ctx.fillStyle = "#10294a";
+      ctx.fillRect(layout.train.cabRoof.x, layout.train.cabRoof.y, layout.train.cabRoof.width, layout.train.cabRoof.height);
+      ctx.fillStyle = "#bfeeff";
+      for (const window of layout.train.windows) {
+        ctx.fillRect(window.x, window.y, window.width, window.height);
+      }
+
+      ctx.fillStyle = "#aeb6bf";
+      ctx.fillRect(layout.train.bufferBeam.x, layout.train.bufferBeam.y, layout.train.bufferBeam.width, layout.train.bufferBeam.height);
+      ctx.fillStyle = "#333";
+      ctx.fillRect(layout.train.coupler.x, layout.train.coupler.y, layout.train.coupler.width, layout.train.coupler.height);
+      ctx.restore();
+    }
+
+    function drawScene() {
+      drawBackground();
+      drawTrack();
+      drawEnemies();
+      drawTrain();
+      drawInformation();
+    }
+
+    function resetGame() {
+      gameState = "playing";
+      startTime = Date.now();
+      score = 0;
+      player.x = 400;
+
+      for (let index = 0; index < enemies.length; index += 1) {
+        enemies[index].x = [130, 400, 670][index] || randomBetween(layout.obstacle.margin, layout.canvas.width - layout.obstacle.margin);
+        enemies[index].y = 500 - index * 80;
+        enemies[index].speed = 0.8 + index * 0.3;
+      }
+    }
+
+    function drawGameOver() {
+      ctx.fillStyle = "rgba(0, 0, 0, 0.72)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "center";
+      ctx.font = "bold 52px sans-serif";
+      ctx.fillText("GAME OVER", canvas.width / 2, canvas.height / 2 - 40);
+      ctx.font = "bold 26px sans-serif";
+      ctx.fillText(`최종 점수: ${score}`, canvas.width / 2, canvas.height / 2 + 10);
+      ctx.font = "18px sans-serif";
+      ctx.fillText("R 키를 눌러 다시 시작", canvas.width / 2, canvas.height / 2 + 48);
+      ctx.textAlign = "left";
+    }
+
+    function gameLoop() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (gameState === "playing") {
+        score = Math.floor((Date.now() - startTime) / 1000);
+
+        for (const enemy of enemies) {
+          enemy.y += enemy.speed;
+          if (enemy.y - enemy.size > canvas.height) {
+            enemy.y = randomBetween(-220, -40);
+            enemy.x = randomBetween(layout.obstacle.margin, layout.canvas.width - layout.obstacle.margin);
+          }
+        }
+
+        if (keys.ArrowLeft) {
+          player.x -= player.speed;
+        }
+        if (keys.ArrowRight) {
+          player.x -= player.speed;
+        }
+
+        const trainLeft = player.x - player.width / 2;
+        const trainRight = player.x + player.width / 2;
+
+        if (trainLeft < 0) {
+          player.x = player.width / 2;
+        }
+        if (trainRight > canvas.width) {
+          player.x = canvas.width - player.width / 2;
+        }
+
+        const playerHitbox = getPlayerHitbox();
+        for (const enemy of enemies) {
+          if (checkCollision(playerHitbox, getEnemyHitbox(enemy))) {
+            gameState = "gameover";
+            break;
+          }
+        }
+      }
+
+      drawScene();
+
+      if (gameState === "playing") {
+        drawHitboxes();
+      } else {
+        drawGameOver();
+      }
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    resetGame();
+    requestAnimationFrame(gameLoop);
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key in keys) {
+        keys[event.key] = true;
+      }
+
+      if (gameState === "gameover" && event.key.toLowerCase() === "r") {
+        resetGame();
+      }
+
+      if (["ArrowLeft", "ArrowRight", " "].includes(event.key)) {
+        event.preventDefault();
+      }
+    });
+
+    document.addEventListener("keyup", (event) => {
+      if (event.key in keys) {
+        keys[event.key] = false;
+      }
+    });
+  </script>
+</body>
+</html>

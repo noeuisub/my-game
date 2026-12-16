@@ -18,7 +18,7 @@ const player = {
 };
 
 // 디버그 정보를 표시할지 선택하고 히트박스도 함께 켜고 끕니다.
-let showDebug = true;
+let showDebug = false;
 let showHitbox = false;
 
 // 눌린 방향키와 스페이스바의 상태를 저장합니다.
