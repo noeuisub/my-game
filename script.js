@@ -413,7 +413,6 @@ function gameLoop() {
     const playerHitbox = getPlayerHitbox();
     for (const enemy of enemies) {
       if (checkCollision(playerHitbox, getEnemyHitbox(enemy))) {
-        console.log("충돌!");
         gameState = "gameover";
         break;
       }
