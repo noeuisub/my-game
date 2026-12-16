@@ -31,7 +31,7 @@ const layout = {
     sleeperBottomWidth: 9,
     railWidth: 5,
   },
-  obstacle: { count: 8, minSize: 12, maxSize: 22, margin: 35, minY: 115, maxY: 420 },
+  obstacle: { count: 3, minSize: 16, maxSize: 24, margin: 35, minY: -220, maxY: -20 },
   trainScale: 0.62,
   train: {
     boiler: { x: 350, y: 360, width: 100, height: 155 },
@@ -60,19 +60,16 @@ const layout = {
   },
 };
 
-// 장애물이 화면 곳곳에 무작위로 놓이도록 시작 위치를 정합니다.
-const randomBetween = (min, max) => min + Math.random() * (max - min); // 두 값 사이의 무작위 숫자를 돌려줍니다.
-const obstacles = Array.from({ length: layout.obstacle.count }, () => { // 설정한 개수만큼 장애물을 준비합니다.
-  const size = randomBetween(layout.obstacle.minSize, layout.obstacle.maxSize); // 장애물의 크기를 무작위로 정합니다.
-  const y = randomBetween(layout.obstacle.minY, layout.obstacle.maxY); // 장애물의 세로 위치를 화면 곳곳에서 정합니다.
-  let x = randomBetween(layout.obstacle.margin, layout.canvas.width - layout.obstacle.margin); // 장애물의 가로 위치를 화면 전체에서 정합니다.
-  if (y > 350 && x > 335 && x < 465) { // 열차 바로 위에 장애물이 겹치지 않도록 확인합니다.
-    x = x < 400 ? 300 : 500; // 열차 바깥쪽의 빈 공간으로 옮깁니다.
-  }
+// 두 값 사이의 무작위 숫자를 만드는 함수입니다.
+const randomBetween = (min, max) => min + Math.random() * (max - min);
+
+// 위쪽에서 떨어지는 빨간 장애물의 위치와 속도를 모아 둡니다.
+const obstacles = Array.from({ length: layout.obstacle.count }, (_, index) => {
   return {
-    x, // 정한 가로 위치를 장애물에 저장합니다.
-    y, // 정한 세로 위치를 장애물에 저장합니다.
-    size, // 정한 크기를 장애물에 저장합니다.
+    x: randomBetween(layout.obstacle.margin, layout.canvas.width - layout.obstacle.margin),
+    y: randomBetween(layout.obstacle.minY - index * 100, layout.obstacle.maxY - index * 100),
+    size: randomBetween(layout.obstacle.minSize, layout.obstacle.maxSize),
+    speedY: 1 + index * 0.3,
   };
 });
 
@@ -251,4 +248,24 @@ function drawScene() {
   drawInformation(); // 제목과 목숨, 조작 안내를 마지막에 표시합니다.
 }
 
-drawScene(); // 배경과 고정된 장애물, 열차를 한 번 그립니다.
+function gameLoop() {
+  // 지우기
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // 계산
+  for (const obstacle of obstacles) {
+    obstacle.y += obstacle.speedY;
+
+    if (obstacle.y - obstacle.size > canvas.height) {
+      obstacle.y = randomBetween(layout.obstacle.minY, layout.obstacle.maxY);
+      obstacle.x = randomBetween(layout.obstacle.margin, layout.canvas.width - layout.obstacle.margin);
+    }
+  }
+
+  // 그리기
+  drawScene();
+
+  requestAnimationFrame(gameLoop);
+}
+
+requestAnimationFrame(gameLoop);
