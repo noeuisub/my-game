@@ -79,13 +79,18 @@ const layout = {
 // 두 값 사이의 무작위 숫자를 만드는 함수입니다.
 const randomBetween = (min, max) => min + Math.random() * (max - min);
 
-// 위쪽에서 떨어지는 빨간 장애물의 위치와 속도를 모아 둡니다.
-const obstacles = Array.from({ length: layout.obstacle.count }, (_, index) => {
+// 떨어지는 적의 개수와 크기를 코드 위쪽에서 관리합니다.
+const enemyCount = 3;
+const enemyMinSize = 16;
+const enemyMaxSize = 24;
+
+// 각각의 위치와 속도가 다른 적 객체를 배열로 관리합니다.
+const enemies = Array.from({ length: enemyCount }, (_, index) => {
   return {
-    x: randomBetween(layout.obstacle.margin, layout.canvas.width - layout.obstacle.margin), // 장애물의 가로 위치
-    y: randomBetween(layout.obstacle.minY - index * 100, layout.obstacle.maxY - index * 100), // 장애물의 세로 위치
-    size: randomBetween(layout.obstacle.minSize, layout.obstacle.maxSize), // 장애물의 크기
-    speedY: 1 + index * 0.3, // 프레임마다 아래로 이동하는 세로 속도
+    x: [130, 400, 670][index] || randomBetween(layout.obstacle.margin, layout.canvas.width - layout.obstacle.margin),
+    y: -80 - index * 120,
+    speed: 1 + index * 0.3,
+    size: randomBetween(enemyMinSize, enemyMaxSize),
   };
 });
 
@@ -188,17 +193,18 @@ function drawTrack() {
   }
 }
 
-// 화면 곳곳에 고정된 장애물을 그립니다.
-function drawObstacles() {
-  for (const obstacle of obstacles) { // 무작위 위치에 놓인 장애물을 하나씩 그립니다.
-    ctx.fillStyle = "#9f2d20"; // 장애물의 색을 어두운 붉은색으로 지정합니다.
+// 적 배열의 모든 객체를 화면에 그립니다.
+function drawEnemies() {
+  for (const enemy of enemies) {
+    ctx.fillStyle = "#9f2d20"; // 적의 기본 색을 어두운 붉은색으로 지정합니다.
     ctx.beginPath(); // 둥근 바위 모양을 그리기 시작합니다.
-    ctx.arc(obstacle.x, obstacle.y, obstacle.size, 0, Math.PI * 2); // 장애물의 원 모양을 만듭니다.
-    ctx.fill(); // 장애물을 붉은 갈색으로 채웁니다.
-    ctx.fillStyle = "#ff9b42"; // 바위의 밝은 부분을 용암빛 주황색으로 지정합니다.
-    ctx.beginPath(); // 바위 표면의 밝은 부분을 그리기 시작합니다.
-    ctx.arc(obstacle.x - obstacle.size * 0.25, obstacle.y - obstacle.size * 0.25, obstacle.size * 0.3, 0, Math.PI * 2); // 바위 표면에 작은 빛 부분을 만듭니다.
-    ctx.fill(); // 바위 표면의 빛 부분을 채웁니다.
+    ctx.arc(enemy.x, enemy.y, enemy.size, 0, Math.PI * 2); // 적 하나를 원으로 만듭니다.
+    ctx.fill(); // 적의 기본 모양을 채웁니다.
+
+    ctx.fillStyle = "#ff9b42"; // 적 표면의 밝은 부분을 용암빛 주황색으로 지정합니다.
+    ctx.beginPath(); // 적 표면의 밝은 부분을 그리기 시작합니다.
+    ctx.arc(enemy.x - enemy.size * 0.25, enemy.y - enemy.size * 0.25, enemy.size * 0.3, 0, Math.PI * 2);
+    ctx.fill(); // 적 표면의 밝은 부분을 채웁니다.
   }
 }
 
@@ -260,7 +266,7 @@ function drawTrain() {
 function drawScene() {
   drawBackground(); // 하늘, 땅, 구름을 그립니다.
   drawTrack(); // 열차가 지나가는 느낌의 선로를 그립니다.
-  drawObstacles(); // 화면 전체 너비에 흩어진 장애물을 그립니다.
+  drawEnemies(); // 화면 위에서 떨어지는 적들을 모두 그립니다.
   drawTrain(); // 화면 아래쪽의 기관차를 그립니다.
   drawInformation(); // 제목과 목숨, 조작 안내를 마지막에 표시합니다.
 }
@@ -270,12 +276,13 @@ function gameLoop() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
   // 계산
-  for (const obstacle of obstacles) {
-    obstacle.y += obstacle.speedY;
+  for (const enemy of enemies) {
+    enemy.y += enemy.speed;
 
-    if (obstacle.y - obstacle.size > canvas.height) {
-      obstacle.y = randomBetween(layout.obstacle.minY, layout.obstacle.maxY);
-      obstacle.x = randomBetween(layout.obstacle.margin, layout.canvas.width - layout.obstacle.margin);
+    // 화면 아래로 벗어난 적을 위쪽의 랜덤한 가로 위치로 다시 보냅니다.
+    if (enemy.y - enemy.size > canvas.height) {
+      enemy.y = randomBetween(-220, -40);
+      enemy.x = randomBetween(layout.obstacle.margin, layout.canvas.width - layout.obstacle.margin);
     }
   }
 
