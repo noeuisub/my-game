@@ -15,8 +15,9 @@ const player = {
   speed: 3,
 };
 
-// 충돌 판정 영역의 빨간 테두리를 표시할지 선택합니다.
-const showHitbox = false;
+// 디버그 정보를 표시할지 선택하고 히트박스도 함께 켜고 끕니다.
+let showDebug = true;
+let showHitbox = false;
 
 // 눌린 방향키와 스페이스바의 상태를 저장합니다.
 const keys = {
@@ -137,7 +138,7 @@ function getEnemyHitbox(enemy) {
 
 // 판정 사각형의 빨간 테두리를 그립니다.
 function drawHitboxes() {
-  if (!showHitbox) {
+  if (!showDebug || !showHitbox) {
     return;
   }
 
@@ -217,6 +218,23 @@ function drawInformation() {
   ctx.fillText(layout.lives.text, layout.lives.x, layout.lives.y); // 시작할 때 목숨이 3개임을 표시합니다.
   ctx.font = layout.controls.font; // 조작 안내의 글꼴과 크기를 설정합니다.
   ctx.fillText(layout.controls.text, layout.controls.x, layout.controls.y); // 방향키 조작 방법을 씁니다.
+}
+
+// 게임 상태를 확인할 수 있도록 작은 디버그 정보를 화면에 표시합니다.
+function drawDebugInfo() {
+  if (!showDebug) {
+    return;
+  }
+
+  ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
+  ctx.fillRect(12, 130, 210, 82);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "14px monospace";
+  ctx.fillText(`player x: ${Math.round(player.x)}`, 24, 152);
+  ctx.fillText(`player y: ${Math.round(player.y)}`, 24, 172);
+  ctx.fillText(`적 개수: ${enemies.length}`, 24, 192);
+  ctx.fillText(`gameState: ${gameState} / 점수: ${score}`, 24, 212);
 }
 
 // 화면 아래쪽에 열차가 지나가는 느낌만 나도록 작고 은은한 선로를 그립니다.
@@ -333,6 +351,7 @@ function drawScene() {
   drawEnemies(); // 화면 위에서 떨어지는 적들을 모두 그립니다.
   drawTrain(); // 화면 아래쪽의 기관차를 그립니다.
   drawInformation(); // 제목과 목숨, 조작 안내를 마지막에 표시합니다.
+  drawDebugInfo(); // 플레이어와 게임 상태를 확인하는 디버그 정보를 표시합니다.
 }
 
 // 게임을 처음 상태로 되돌립니다.
@@ -438,6 +457,12 @@ requestAnimationFrame(gameLoop);
 document.addEventListener("keydown", (event) => {
   if (event.key in keys) {
     keys[event.key] = true;
+  }
+
+  // D 키를 누르면 디버그 정보와 히트박스 표시를 함께 토글합니다.
+  if (event.key.toLowerCase() === "d") {
+    showDebug = !showDebug;
+    showHitbox = showDebug;
   }
 
   // 게임 오버 상태에서 R 키를 누르면 초기 상태로 다시 시작합니다.
