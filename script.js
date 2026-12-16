@@ -66,10 +66,10 @@ const randomBetween = (min, max) => min + Math.random() * (max - min);
 // 위쪽에서 떨어지는 빨간 장애물의 위치와 속도를 모아 둡니다.
 const obstacles = Array.from({ length: layout.obstacle.count }, (_, index) => {
   return {
-    x: randomBetween(layout.obstacle.margin, layout.canvas.width - layout.obstacle.margin),
-    y: randomBetween(layout.obstacle.minY - index * 100, layout.obstacle.maxY - index * 100),
-    size: randomBetween(layout.obstacle.minSize, layout.obstacle.maxSize),
-    speedY: 1 + index * 0.3,
+    x: randomBetween(layout.obstacle.margin, layout.canvas.width - layout.obstacle.margin), // 장애물의 가로 위치
+    y: randomBetween(layout.obstacle.minY - index * 100, layout.obstacle.maxY - index * 100), // 장애물의 세로 위치
+    size: randomBetween(layout.obstacle.minSize, layout.obstacle.maxSize), // 장애물의 크기
+    speedY: 1 + index * 0.3, // 프레임마다 아래로 이동하는 세로 속도
   };
 });
 
