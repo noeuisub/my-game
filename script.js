@@ -16,7 +16,7 @@ const player = {
 };
 
 // 충돌 판정 영역의 빨간 테두리를 표시할지 선택합니다.
-const showHitbox = true;
+const showHitbox = false;
 
 // 눌린 방향키와 스페이스바의 상태를 저장합니다.
 const keys = {
@@ -97,7 +97,7 @@ const enemies = Array.from({ length: enemyCount }, (_, index) => {
   return {
     x: [130, 400, 670][index] || randomBetween(layout.obstacle.margin, layout.canvas.width - layout.obstacle.margin),
     y: -80 - index * 120,
-    speed: 1 + index * 0.3,
+    speed: 0.8 + index * 0.3,
     size: randomBetween(enemyMinSize, enemyMaxSize),
   };
 });
@@ -348,7 +348,7 @@ function resetGame() {
   for (let index = 0; index < enemies.length; index += 1) {
     enemies[index].x = [130, 400, 670][index] || randomBetween(layout.obstacle.margin, layout.canvas.width - layout.obstacle.margin);
     enemies[index].y = -80 - index * 120;
-    enemies[index].speed = 1 + index * 0.3;
+    enemies[index].speed = 0.8 + index * 0.3;
   }
 }
 
