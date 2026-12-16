@@ -1,6 +1,10 @@
 const canvas = document.getElementById("game"); // id가 "game"인 캔버스 요소를 가져옵니다.
 const ctx = canvas.getContext("2d"); // 캔버스에 2D 그림을 그릴 도구를 가져옵니다.
 
+// 게임 시작 시각과 살아남은 시간을 점수로 사용합니다.
+let startTime = Date.now();
+let score = 0;
+
 // 열차의 위치와 이동 속도를 코드 위쪽에 모아 둡니다.
 const player = {
   x: 400,
@@ -9,6 +13,9 @@ const player = {
   height: 125,
   speed: 3,
 };
+
+// 충돌 판정 영역의 빨간 테두리를 표시할지 선택합니다.
+const showHitbox = true;
 
 // 눌린 방향키와 스페이스바의 상태를 저장합니다.
 const keys = {
@@ -94,6 +101,57 @@ const enemies = Array.from({ length: enemyCount }, (_, index) => {
   };
 });
 
+// 두 사각형이 가로와 세로로 모두 겹치는지 확인하는 충돌 판정 함수입니다.
+function checkCollision(rectA, rectB) {
+  return (
+    rectA.x < rectB.x + rectB.width
+    && rectA.x + rectA.width > rectB.x
+    && rectA.y < rectB.y + rectB.height
+    && rectA.y + rectA.height > rectB.y
+  );
+}
+
+// 열차가 화면에 그려지는 위치와 같은 사각형 판정 영역을 만듭니다.
+function getPlayerHitbox() {
+  const width = 124;
+  const height = 154;
+
+  return {
+    x: player.x - width / 2,
+    y: 427,
+    width,
+    height,
+  };
+}
+
+// 원 모양의 적을 감싸는 사각형 판정 영역을 만듭니다.
+function getEnemyHitbox(enemy) {
+  return {
+    x: enemy.x - enemy.size,
+    y: enemy.y - enemy.size,
+    width: enemy.size * 2,
+    height: enemy.size * 2,
+  };
+}
+
+// 판정 사각형의 빨간 테두리를 그립니다.
+function drawHitboxes() {
+  if (!showHitbox) {
+    return;
+  }
+
+  ctx.strokeStyle = "#ff0000";
+  ctx.lineWidth = 2;
+
+  const playerHitbox = getPlayerHitbox();
+  ctx.strokeRect(playerHitbox.x, playerHitbox.y, playerHitbox.width, playerHitbox.height);
+
+  for (const enemy of enemies) {
+    const enemyHitbox = getEnemyHitbox(enemy);
+    ctx.strokeRect(enemyHitbox.x, enemyHitbox.y, enemyHitbox.width, enemyHitbox.height);
+  }
+}
+
 // 어두운 화산 하늘과 용암빛 산, 불씨가 있는 배경을 그립니다.
 function drawBackground() {
   const skyGradient = ctx.createLinearGradient(0, 0, 0, layout.background.horizonY); // 위쪽은 어둡고 지평선은 붉게 빛나는 그라데이션을 만듭니다.
@@ -147,6 +205,11 @@ function drawInformation() {
   ctx.fillText(layout.title.text, layout.title.x, layout.title.y); // 설정한 위치에 게임 제목을 씁니다.
   ctx.font = layout.description.font; // 설명의 글꼴과 크기를 설정합니다.
   ctx.fillText(layout.description.text, layout.description.x, layout.description.y); // 제목 아래에 게임 설명을 씁니다.
+
+  // 살아남은 시간을 점수로 계산해 왼쪽 위에 표시합니다.
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 22px sans-serif";
+  ctx.fillText(`점수: ${score}`, 32, 115);
 
   ctx.fillStyle = "#fff1d2"; // 목숨과 조작 안내의 색을 밝은 크림색으로 지정합니다.
   ctx.font = layout.lives.font; // 목숨 표시의 글꼴과 크기를 설정합니다.
@@ -271,11 +334,20 @@ function drawScene() {
   drawInformation(); // 제목과 목숨, 조작 안내를 마지막에 표시합니다.
 }
 
+// 게임을 다시 시작할 때 시작 시각과 점수를 초기화합니다.
+function resetGame() {
+  startTime = Date.now();
+  score = 0;
+}
+
 function gameLoop() {
   // 지우기
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
   // 계산
+  // Date.now를 사용해 프레임 수와 관계없이 살아남은 시간을 점수로 계산합니다.
+  score = Math.floor((Date.now() - startTime) / 1000);
+
   for (const enemy of enemies) {
     enemy.y += enemy.speed;
 
@@ -305,12 +377,22 @@ function gameLoop() {
     player.x = canvas.width - player.width / 2;
   }
 
+  // 적 배열의 모든 판정 영역과 열차 판정 영역이 겹치는지 확인합니다.
+  const playerHitbox = getPlayerHitbox();
+  for (const enemy of enemies) {
+    if (checkCollision(playerHitbox, getEnemyHitbox(enemy))) {
+      console.log("충돌!");
+    }
+  }
+
   // 그리기
   drawScene();
+  drawHitboxes();
 
   requestAnimationFrame(gameLoop);
 }
 
+resetGame();
 requestAnimationFrame(gameLoop);
 
 // 방향키와 스페이스바를 누르면 true로 기록하고 페이지 스크롤을 막습니다.
