@@ -1,7 +1,8 @@
 const canvas = document.getElementById("game"); // id가 "game"인 캔버스 요소를 가져옵니다.
 const ctx = canvas.getContext("2d"); // 캔버스에 2D 그림을 그릴 도구를 가져옵니다.
 
-// 게임 시작 시각과 살아남은 시간을 점수로 사용합니다.
+// 게임 상태와 점수 시작 시각을 관리합니다.
+let gameState = "playing";
 let startTime = Date.now();
 let score = 0;
 
@@ -334,10 +335,40 @@ function drawScene() {
   drawInformation(); // 제목과 목숨, 조작 안내를 마지막에 표시합니다.
 }
 
-// 게임을 다시 시작할 때 시작 시각과 점수를 초기화합니다.
+// 게임을 처음 상태로 되돌립니다.
 function resetGame() {
+  gameState = "playing";
   startTime = Date.now();
   score = 0;
+
+  // 열차를 처음 위치로 되돌립니다.
+  player.x = 400;
+
+  // 적도 처음 위치와 속도로 되돌립니다.
+  for (let index = 0; index < enemies.length; index += 1) {
+    enemies[index].x = [130, 400, 670][index] || randomBetween(layout.obstacle.margin, layout.canvas.width - layout.obstacle.margin);
+    enemies[index].y = -80 - index * 120;
+    enemies[index].speed = 1 + index * 0.3;
+  }
+}
+
+// 게임 오버 화면에 최종 점수와 재시작 안내를 그립니다.
+function drawGameOver() {
+  ctx.fillStyle = "rgba(0, 0, 0, 0.72)";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.textAlign = "center";
+  ctx.font = "bold 52px sans-serif";
+  ctx.fillText("GAME OVER", canvas.width / 2, canvas.height / 2 - 40);
+
+  ctx.font = "bold 26px sans-serif";
+  ctx.fillText(`최종 점수: ${score}`, canvas.width / 2, canvas.height / 2 + 10);
+
+  ctx.font = "18px sans-serif";
+  ctx.fillText("R 키를 눌러 다시 시작", canvas.width / 2, canvas.height / 2 + 48);
+
+  ctx.textAlign = "left";
 }
 
 function gameLoop() {
@@ -345,49 +376,58 @@ function gameLoop() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
   // 계산
-  // Date.now를 사용해 프레임 수와 관계없이 살아남은 시간을 점수로 계산합니다.
-  score = Math.floor((Date.now() - startTime) / 1000);
+  if (gameState === "playing") {
+    // Date.now를 사용해 프레임 수와 관계없이 살아남은 시간을 점수로 계산합니다.
+    score = Math.floor((Date.now() - startTime) / 1000);
 
-  for (const enemy of enemies) {
-    enemy.y += enemy.speed;
+    for (const enemy of enemies) {
+      enemy.y += enemy.speed;
 
-    // 화면 아래로 벗어난 적을 위쪽의 랜덤한 가로 위치로 다시 보냅니다.
-    if (enemy.y - enemy.size > canvas.height) {
-      enemy.y = randomBetween(-220, -40);
-      enemy.x = randomBetween(layout.obstacle.margin, layout.canvas.width - layout.obstacle.margin);
+      // 화면 아래로 벗어난 적을 위쪽의 랜덤한 가로 위치로 다시 보냅니다.
+      if (enemy.y - enemy.size > canvas.height) {
+        enemy.y = randomBetween(-220, -40);
+        enemy.x = randomBetween(layout.obstacle.margin, layout.canvas.width - layout.obstacle.margin);
+      }
     }
-  }
 
-  // keys 객체를 보고 플레이어를 매끄럽게 이동합니다.
-  if (keys.ArrowLeft) {
-    player.x -= player.speed;
-  }
-  if (keys.ArrowRight) {
-    player.x += player.speed;
-  }
+    // keys 객체를 보고 플레이어를 매끄럽게 이동합니다.
+    if (keys.ArrowLeft) {
+      player.x -= player.speed;
+    }
+    if (keys.ArrowRight) {
+      player.x += player.speed;
+    }
 
-  // 열차가 화면 좌우 벽 밖으로 나가지 않게 막습니다.
-  const trainLeft = player.x - player.width / 2;
-  const trainRight = player.x + player.width / 2;
+    // 열차가 화면 좌우 벽 밖으로 나가지 않게 막습니다.
+    const trainLeft = player.x - player.width / 2;
+    const trainRight = player.x + player.width / 2;
 
-  if (trainLeft < 0) {
-    player.x = player.width / 2;
-  }
-  if (trainRight > canvas.width) {
-    player.x = canvas.width - player.width / 2;
-  }
+    if (trainLeft < 0) {
+      player.x = player.width / 2;
+    }
+    if (trainRight > canvas.width) {
+      player.x = canvas.width - player.width / 2;
+    }
 
-  // 적 배열의 모든 판정 영역과 열차 판정 영역이 겹치는지 확인합니다.
-  const playerHitbox = getPlayerHitbox();
-  for (const enemy of enemies) {
-    if (checkCollision(playerHitbox, getEnemyHitbox(enemy))) {
-      console.log("충돌!");
+    // 적 배열의 모든 판정 영역과 열차 판정 영역이 겹치는지 확인합니다.
+    const playerHitbox = getPlayerHitbox();
+    for (const enemy of enemies) {
+      if (checkCollision(playerHitbox, getEnemyHitbox(enemy))) {
+        console.log("충돌!");
+        gameState = "gameover";
+        break;
+      }
     }
   }
 
   // 그리기
   drawScene();
-  drawHitboxes();
+
+  if (gameState === "playing") {
+    drawHitboxes();
+  } else {
+    drawGameOver();
+  }
 
   requestAnimationFrame(gameLoop);
 }
@@ -399,6 +439,11 @@ requestAnimationFrame(gameLoop);
 document.addEventListener("keydown", (event) => {
   if (event.key in keys) {
     keys[event.key] = true;
+  }
+
+  // 게임 오버 상태에서 R 키를 누르면 초기 상태로 다시 시작합니다.
+  if (gameState === "gameover" && event.key.toLowerCase() === "r") {
+    resetGame();
   }
 
   if (["ArrowLeft", "ArrowRight", " "].includes(event.key)) {
