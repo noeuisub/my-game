@@ -1,6 +1,22 @@
 const canvas = document.getElementById("game"); // id가 "game"인 캔버스 요소를 가져옵니다.
 const ctx = canvas.getContext("2d"); // 캔버스에 2D 그림을 그릴 도구를 가져옵니다.
 
+// 열차의 위치와 이동 속도를 코드 위쪽에 모아 둡니다.
+const player = {
+  x: 400,
+  y: 570,
+  width: 120,
+  height: 125,
+  speed: 3,
+};
+
+// 눌린 방향키와 스페이스바의 상태를 저장합니다.
+const keys = {
+  ArrowLeft: false,
+  ArrowRight: false,
+  " ": false,
+};
+
 // 화면의 좌표와 크기를 바꾸고 싶을 때 아래 설정을 수정합니다.
 const layout = {
   canvas: { width: 800, height: 600 },
@@ -189,6 +205,7 @@ function drawObstacles() {
 // 화면 아래 중앙에 앞쪽을 향한 기관차를 그립니다.
 function drawTrain() {
   ctx.save(); // 열차에만 크기 조절을 적용하도록 현재 그리기 상태를 저장합니다.
+  ctx.translate(player.x - 400, 0); // 열차를 가로 위치만큼 이동합니다.
   ctx.translate(400, 570); // 화면 아래 중앙을 크기 조절의 기준점으로 옮깁니다.
   ctx.scale(layout.trainScale, layout.trainScale); // 열차를 원래 크기의 62%로 줄입니다.
   ctx.translate(-400, -570); // 그리기 기준점을 원래 좌표로 되돌립니다.
@@ -262,6 +279,25 @@ function gameLoop() {
     }
   }
 
+  // keys 객체를 보고 플레이어를 매끄럽게 이동합니다.
+  if (keys.ArrowLeft) {
+    player.x -= player.speed;
+  }
+  if (keys.ArrowRight) {
+    player.x += player.speed;
+  }
+
+  // 열차가 화면 좌우 벽 밖으로 나가지 않게 막습니다.
+  const trainLeft = player.x - player.width / 2;
+  const trainRight = player.x + player.width / 2;
+
+  if (trainLeft < 0) {
+    player.x = player.width / 2;
+  }
+  if (trainRight > canvas.width) {
+    player.x = canvas.width - player.width / 2;
+  }
+
   // 그리기
   drawScene();
 
@@ -269,3 +305,21 @@ function gameLoop() {
 }
 
 requestAnimationFrame(gameLoop);
+
+// 방향키와 스페이스바를 누르면 true로 기록하고 페이지 스크롤을 막습니다.
+document.addEventListener("keydown", (event) => {
+  if (event.key in keys) {
+    keys[event.key] = true;
+  }
+
+  if (["ArrowLeft", "ArrowRight", " "].includes(event.key)) {
+    event.preventDefault();
+  }
+});
+
+// 방향키와 스페이스바에서 손을 떼면 false로 기록합니다.
+document.addEventListener("keyup", (event) => {
+  if (event.key in keys) {
+    keys[event.key] = false;
+  }
+});
