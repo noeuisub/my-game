@@ -1,6 +1,8 @@
+// ===== ① 준비 =====
 const canvas = document.getElementById("game"); // id가 "game"인 캔버스 요소를 가져옵니다.
 const ctx = canvas.getContext("2d"); // 캔버스에 2D 그림을 그릴 도구를 가져옵니다.
 
+// ===== ② 상태 변수 =====
 // 게임 상태와 점수 시작 시각을 관리합니다.
 let gameState = "playing";
 let startTime = Date.now();
@@ -25,6 +27,36 @@ const keys = {
   ArrowRight: false,
   " ": false,
 };
+
+// ===== ③ 이벤트 =====
+// 방향키와 스페이스바를 누른 상태를 저장하고 기본 스크롤을 막습니다.
+document.addEventListener("keydown", (event) => {
+  if (event.key in keys) {
+    keys[event.key] = true;
+  }
+
+  // D 키를 누르면 디버그 정보와 히트박스 표시를 함께 토글합니다.
+  if (event.key.toLowerCase() === "d") {
+    showDebug = !showDebug;
+    showHitbox = showDebug;
+  }
+
+  // 게임 오버 상태에서 R 키를 누르면 초기 상태로 다시 시작합니다.
+  if (gameState === "gameover" && event.key.toLowerCase() === "r") {
+    resetGame();
+  }
+
+  if (["ArrowLeft", "ArrowRight", " "].includes(event.key)) {
+    event.preventDefault();
+  }
+});
+
+// 방향키와 스페이스바에서 손을 떼면 누름 상태를 해제합니다.
+document.addEventListener("keyup", (event) => {
+  if (event.key in keys) {
+    keys[event.key] = false;
+  }
+});
 
 // 화면의 좌표와 크기를 바꾸고 싶을 때 아래 설정을 수정합니다.
 const layout = {
@@ -103,6 +135,7 @@ const enemies = Array.from({ length: enemyCount }, (_, index) => {
   };
 });
 
+// ===== ④ 함수들 =====
 // 두 사각형이 가로와 세로로 모두 겹치는지 확인하는 충돌 판정 함수입니다.
 function checkCollision(rectA, rectB) {
   return (
@@ -360,8 +393,11 @@ function resetGame() {
   startTime = Date.now();
   score = 0;
 
-  // 열차를 처음 위치로 되돌립니다.
+  // 열차와 누른 키 상태를 처음 위치로 되돌립니다.
   player.x = 400;
+  keys.ArrowLeft = false;
+  keys.ArrowRight = false;
+  keys[" "] = false;
 
   // 적도 처음 위치와 속도로 되돌립니다.
   for (let index = 0; index < enemies.length; index += 1) {
@@ -390,6 +426,7 @@ function drawGameOver() {
   ctx.textAlign = "left";
 }
 
+// ===== ⑤ 게임 루프 =====
 function gameLoop() {
   // 지우기
   ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -450,34 +487,6 @@ function gameLoop() {
   requestAnimationFrame(gameLoop);
 }
 
+// ===== ⑥ 시동 =====
 resetGame();
 requestAnimationFrame(gameLoop);
-
-// 방향키와 스페이스바를 누르면 true로 기록하고 페이지 스크롤을 막습니다.
-document.addEventListener("keydown", (event) => {
-  if (event.key in keys) {
-    keys[event.key] = true;
-  }
-
-  // D 키를 누르면 디버그 정보와 히트박스 표시를 함께 토글합니다.
-  if (event.key.toLowerCase() === "d") {
-    showDebug = !showDebug;
-    showHitbox = showDebug;
-  }
-
-  // 게임 오버 상태에서 R 키를 누르면 초기 상태로 다시 시작합니다.
-  if (gameState === "gameover" && event.key.toLowerCase() === "r") {
-    resetGame();
-  }
-
-  if (["ArrowLeft", "ArrowRight", " "].includes(event.key)) {
-    event.preventDefault();
-  }
-});
-
-// 방향키와 스페이스바에서 손을 떼면 false로 기록합니다.
-document.addEventListener("keyup", (event) => {
-  if (event.key in keys) {
-    keys[event.key] = false;
-  }
-});
