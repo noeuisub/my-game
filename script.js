@@ -105,6 +105,30 @@ document.addEventListener("keyup", (event) => {
   }
 });
 
+// 화면 왼쪽을 누르면 왼쪽으로, 오른쪽을 누르면 오른쪽으로 이동합니다.
+function handleTouch(event) {
+  event.preventDefault();
+
+  const touch = event.touches[0];
+  if (!touch) {
+    return;
+  }
+
+  const rect = canvas.getBoundingClientRect();
+  const touchX = (touch.clientX - rect.left) * (canvas.width / rect.width);
+
+  keys.ArrowLeft = touchX < canvas.width / 2;
+  keys.ArrowRight = touchX >= canvas.width / 2;
+}
+
+canvas.addEventListener("touchstart", handleTouch, { passive: false });
+canvas.addEventListener("touchmove", handleTouch, { passive: false });
+canvas.addEventListener("touchend", (event) => {
+  event.preventDefault();
+  keys.ArrowLeft = false;
+  keys.ArrowRight = false;
+}, { passive: false });
+
 // 화면의 좌표와 크기를 바꾸고 싶을 때 아래 설정을 수정합니다.
 const layout = {
   canvas: { width: 800, height: 600 },
@@ -195,8 +219,8 @@ function checkCollision(rectA, rectB) {
 
 // 열차가 화면에 그려지는 위치와 같은 사각형 판정 영역을 만듭니다.
 function getPlayerHitbox() {
-  const width = 124;
-  const height = 154;
+  const width = 112;
+  const height = 140;
 
   return {
     x: player.x - width / 2,
@@ -427,7 +451,7 @@ function drawTrain() {
 }
 
 // 배경, 선로, 장애물, 열차를 순서대로 다시 그립니다.
-function drawScene() {
+function draw() {
   drawBackground(); // 하늘, 땅, 구름을 그립니다.
   drawTrack(); // 열차가 지나가는 느낌의 선로를 그립니다.
   drawEnemies(); // 화면 위에서 떨어지는 적들을 모두 그립니다.
@@ -604,7 +628,7 @@ function gameLoop() {
   }
 
   // 그리기
-  drawScene();
+  draw();
 
   if (gameState === "start") {
     drawStartScreen();
