@@ -9,6 +9,13 @@ let startTime = Date.now();
 let score = 0;
 let lastPointScore = 0;
 
+// 저장된 최고 점수를 숫자로 불러오고 없으면 0부터 시작합니다.
+let bestScore = Number(localStorage.getItem("bestScore"));
+if (!Number.isFinite(bestScore)) {
+  bestScore = 0;
+}
+let isNewRecord = false;
+
 // 난이도 상승 간격과 상한을 코드 위쪽에 모아 둡니다.
 let nextDifficultyTime = 10;
 const difficultyInterval = 10;
@@ -285,6 +292,8 @@ function drawInformation() {
   ctx.fillStyle = "#ffffff";
   ctx.font = "bold 22px sans-serif";
   ctx.fillText(`점수: ${score}`, 32, 115);
+  ctx.font = "16px sans-serif";
+  ctx.fillText(`최고 점수: ${bestScore}`, 32, 138);
 
   ctx.fillStyle = "#fff1d2"; // 목숨과 조작 안내의 색을 밝은 크림색으로 지정합니다.
   ctx.font = layout.lives.font; // 목숨 표시의 글꼴과 크기를 설정합니다.
@@ -440,6 +449,7 @@ function resetGame() {
   startTime = Date.now();
   score = 0;
   lastPointScore = 0;
+  isNewRecord = false;
   nextDifficultyTime = 10;
 
   // 열차와 누른 키 상태를 처음 위치로 되돌립니다.
@@ -495,7 +505,15 @@ function drawGameOver() {
 
   ctx.font = "bold 26px sans-serif";
   ctx.fillText(`최종 점수: ${score}`, canvas.width / 2, canvas.height / 2 + 10);
+  ctx.fillText(`최고 점수: ${bestScore}`, canvas.width / 2, canvas.height / 2 + 42);
 
+  if (isNewRecord) {
+    ctx.fillStyle = "#ffd700";
+    ctx.font = "bold 22px sans-serif";
+    ctx.fillText("신기록!", canvas.width / 2, canvas.height / 2 - 82);
+  }
+
+  ctx.fillStyle = "#ffffff";
   ctx.font = "18px sans-serif";
   ctx.fillText("R 키를 눌러 다시 시작", canvas.width / 2, canvas.height / 2 + 48);
 
@@ -571,6 +589,14 @@ function gameLoop() {
     for (const enemy of enemies) {
       if (checkCollision(playerHitbox, getEnemyHitbox(enemy))) {
         playSound(hitSound);
+
+        // 지금 점수가 기존 최고 점수보다 높을 때만 저장하고 신기록 표시를 켭니다.
+        if (score > bestScore) {
+          bestScore = score;
+          isNewRecord = true;
+          localStorage.setItem("bestScore", String(bestScore));
+        }
+
         gameState = "gameover";
         break;
       }
