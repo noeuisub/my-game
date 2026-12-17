@@ -4,7 +4,7 @@ const ctx = canvas.getContext("2d"); // 캔버스에 2D 그림을 그릴 도구�
 
 // ===== ② 상태 변수 =====
 // 게임 상태와 점수 시작 시각을 관리합니다.
-let gameState = "playing";
+let gameState = "start";
 let startTime = Date.now();
 let score = 0;
 
@@ -31,6 +31,11 @@ const keys = {
 // ===== ③ 이벤트 =====
 // 방향키와 스페이스바를 누른 상태를 저장하고 기본 스크롤을 막습니다.
 document.addEventListener("keydown", (event) => {
+  // 시작 화면에서 아무 키나 누르면 게임을 처음 상태로 시작합니다.
+  if (gameState === "start") {
+    resetGame();
+  }
+
   if (event.key in keys) {
     keys[event.key] = true;
   }
@@ -407,6 +412,32 @@ function resetGame() {
   }
 }
 
+// 시작 화면에 게임 제목과 조작 안내를 표시합니다.
+function drawStartScreen() {
+  ctx.fillStyle = "rgba(16, 13, 28, 0.92)";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle = "#fff1d2";
+  ctx.textAlign = "center";
+  ctx.font = "bold 52px sans-serif";
+  ctx.fillText("무한열차", canvas.width / 2, 235);
+
+  ctx.font = "22px sans-serif";
+  ctx.fillText("용암 장애물을 피하며 최대한 오래 달려 보세요", canvas.width / 2, 290);
+
+  ctx.font = "20px sans-serif";
+  ctx.fillText("← → 방향키로 열차를 이동", canvas.width / 2, 330);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "18px sans-serif";
+  const blinkVisible = Math.floor(Date.now() / 500) % 2 === 0;
+  if (blinkVisible) {
+    ctx.fillText("아무 키나 눌러 시작", canvas.width / 2, 390);
+  }
+
+  ctx.textAlign = "left";
+}
+
 // 게임 오버 화면에 최종 점수와 재시작 안내를 그립니다.
 function drawGameOver() {
   ctx.fillStyle = "rgba(0, 0, 0, 0.72)";
@@ -478,7 +509,9 @@ function gameLoop() {
   // 그리기
   drawScene();
 
-  if (gameState === "playing") {
+  if (gameState === "start") {
+    drawStartScreen();
+  } else if (gameState === "playing") {
     drawHitboxes();
   } else {
     drawGameOver();
@@ -488,5 +521,7 @@ function gameLoop() {
 }
 
 // ===== ⑥ 시동 =====
-resetGame();
+// 처음에는 시작 화면을 띄우고 게임 계산은 시작 전까지 멈춥니다.
+startTime = Date.now();
+score = 0;
 requestAnimationFrame(gameLoop);
