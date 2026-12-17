@@ -7,6 +7,29 @@ const ctx = canvas.getContext("2d"); // 캔버스에 2D 그림을 그릴 도구�
 let gameState = "start";
 let startTime = Date.now();
 let score = 0;
+let lastPointScore = 0;
+
+// 효과음 파일과 음소거 상태를 관리합니다.
+const hitSound = new Audio("hit.mp3");
+const pointSound = new Audio("point.mp3");
+let isMuted = false;
+
+// 효과음이 없거나 재생이 막혀도 게임을 멈추지 않습니다.
+function playSound(sound) {
+  if (isMuted) {
+    return;
+  }
+
+  try {
+    sound.currentTime = 0;
+    const playPromise = sound.play();
+    if (playPromise) {
+      playPromise.catch(() => {});
+    }
+  } catch (error) {
+    // 오디오를 사용할 수 없는 환경에서는 조용히 넘깁니다.
+  }
+}
 
 // 열차의 위치와 이동 속도를 코드 위쪽에 모아 둡니다.
 const player = {
@@ -38,6 +61,11 @@ document.addEventListener("keydown", (event) => {
 
   if (event.key in keys) {
     keys[event.key] = true;
+  }
+
+  // M 키를 누르면 효과음 음소거를 켜고 끕니다.
+  if (event.key.toLowerCase() === "m") {
+    isMuted = !isMuted;
   }
 
   // D 키를 누르면 디버그 정보와 히트박스 표시를 함께 토글합니다.
@@ -390,6 +418,13 @@ function drawScene() {
   drawTrain(); // 화면 아래쪽의 기관차를 그립니다.
   drawInformation(); // 제목과 목숨, 조작 안내를 마지막에 표시합니다.
   drawDebugInfo(); // 플레이어와 게임 상태를 확인하는 디버그 정보를 표시합니다.
+
+  // 음소거 상태를 화면 오른쪽 아래에 작게 표시합니다.
+  ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
+  ctx.fillRect(650, 555, 138, 32);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "14px sans-serif";
+  ctx.fillText(isMuted ? "소리: 꺼짐 (M)" : "소리: 켜짐 (M)", 658, 576);
 }
 
 // 게임을 처음 상태로 되돌립니다.
@@ -397,6 +432,7 @@ function resetGame() {
   gameState = "playing";
   startTime = Date.now();
   score = 0;
+  lastPointScore = 0;
 
   // 열차와 누른 키 상태를 처음 위치로 되돌립니다.
   player.x = 400;
@@ -465,7 +501,12 @@ function gameLoop() {
   // 계산
   if (gameState === "playing") {
     // Date.now를 사용해 프레임 수와 관계없이 살아남은 시간을 점수로 계산합니다.
-    score = Math.floor((Date.now() - startTime) / 1000);
+    const nextScore = Math.floor((Date.now() - startTime) / 1000);
+    if (nextScore > score) {
+      playSound(pointSound);
+    }
+    score = nextScore;
+    lastPointScore = score;
 
     for (const enemy of enemies) {
       enemy.y += enemy.speed;
@@ -500,6 +541,7 @@ function gameLoop() {
     const playerHitbox = getPlayerHitbox();
     for (const enemy of enemies) {
       if (checkCollision(playerHitbox, getEnemyHitbox(enemy))) {
+        playSound(hitSound);
         gameState = "gameover";
         break;
       }
