@@ -9,6 +9,13 @@ let startTime = Date.now();
 let score = 0;
 let lastPointScore = 0;
 
+// 난이도 상승 간격과 상한을 코드 위쪽에 모아 둡니다.
+let nextDifficultyTime = 10;
+const difficultyInterval = 10;
+const difficultySpeedIncrease = 0.15;
+const difficultyMaxSpeed = 2.5;
+const difficultyMaxCount = 6;
+
 // 효과음 파일과 음소거 상태를 관리합니다.
 const hitSound = new Audio("hit.mp3");
 const pointSound = new Audio("point.mp3");
@@ -433,6 +440,7 @@ function resetGame() {
   startTime = Date.now();
   score = 0;
   lastPointScore = 0;
+  nextDifficultyTime = 10;
 
   // 열차와 누른 키 상태를 처음 위치로 되돌립니다.
   player.x = 400;
@@ -440,7 +448,8 @@ function resetGame() {
   keys.ArrowRight = false;
   keys[" "] = false;
 
-  // 적도 처음 위치와 속도로 되돌립니다.
+  // 적도 처음 개수와 위치, 속도로 되돌립니다.
+  enemies.length = enemyCount;
   for (let index = 0; index < enemies.length; index += 1) {
     enemies[index].x = [130, 400, 670][index] || randomBetween(layout.obstacle.margin, layout.canvas.width - layout.obstacle.margin);
     enemies[index].y = -80 - index * 120;
@@ -507,6 +516,26 @@ function gameLoop() {
     }
     score = nextScore;
     lastPointScore = score;
+
+    // 10초마다 속도를 조금 올리고 다음 상승 시점만 한 번 미룹니다.
+    if (score >= nextDifficultyTime) {
+      for (const enemy of enemies) {
+        enemy.speed = Math.min(enemy.speed + difficultySpeedIncrease, difficultyMaxSpeed);
+      }
+
+      // 적 개수는 속도 상한과 별도로 최대 6개까지 20초마다 하나씩 늘립니다.
+      if (enemies.length < difficultyMaxCount && score % 20 === 0) {
+        const index = enemies.length;
+        enemies.push({
+          x: randomBetween(layout.obstacle.margin, layout.canvas.width - layout.obstacle.margin),
+          y: -80 - index * 80,
+          speed: Math.min(0.8 + index * 0.15, difficultyMaxSpeed),
+          size: randomBetween(enemyMinSize, enemyMaxSize),
+        });
+      }
+
+      nextDifficultyTime += difficultyInterval;
+    }
 
     for (const enemy of enemies) {
       enemy.y += enemy.speed;
